@@ -445,7 +445,7 @@
 
 <div id="settings" hidden>
   <div class="sethead">
-    <h1>設定</h1>
+    <h1>設定 <small style="font-size:11px;font-weight:normal;color:var(--muted)">11/25 d 版</small></h1>
     <button id="setClose">閉じる</button>
   </div>
   <div class="mode" id="uiBox">
@@ -2866,6 +2866,19 @@ var qrcode = function() {
   // 区切りAをはさむのは選んだ人だけ（ほかの作業者が混乱しないよう、はじめは「いつもの」）
   function sepOn() { return W.sepA === true; }
 
+  // 直前の番号の型式・倉庫を写す。先に進めてあった番号も、まだ何も選んでいなければ写し直す（前の車が出てこないように）
+  // m.cf は「写したままの値」。自分で選び直した番号・状態やサイズや自由記載を入れた番号は変えない
+  function carryTo(m, prev, isNew) {
+    if (!prev || prev === m) return;
+    if (!isNew) {
+      if (m.tokens.length || m.note || m.size) return;
+      var now = m.model + '|' + m.wh;
+      if (now !== '|' && m.cf !== now) return;
+    }
+    if (W.carry !== false && m.model !== prev.model) { m.model = prev.model; m.vc = null; }
+    if (W.carryWh === true) m.wh = prev.wh;   // 倉庫の引き継ぎは、選んだ人だけ（はじめはオフ＝今までどおり）
+    m.cf = m.model + '|' + m.wh;
+  }
   // 新しい番号を足す。型式だけ直前の番号から引き継ぐ（倉庫・サイズ・状態は空から）
   function pushId(p, n) {
     var id = p + n;
@@ -2874,8 +2887,7 @@ var qrcode = function() {
     S.generated.push(id);
     S.idx = S.generated.length - 1;
     var m = memo(id);
-    if (isNew && prev && W.carry !== false) m.model = prev.model;
-    if (isNew && prev && W.carryWh === true) m.wh = prev.wh;   // 倉庫の引き継ぎは、選んだ人だけ（はじめはオフ＝今までどおり）
+    carryTo(m, prev, isNew);
     var r = incrementId(p, n);
     S.prefix = r[0]; S.nextNum = r[1];
     trim();
@@ -3765,7 +3777,7 @@ var qrcode = function() {
   function goNext() {
     editLine = null; selLine = null;
     if (S.onSep && sepOn()) { S.onSep = false; render(); return; }
-    if (S.idx < S.generated.length - 1) S.idx += 1;
+    if (S.idx < S.generated.length - 1) { var pv = memo(cur()); S.idx += 1; carryTo(memo(cur()), pv, false); }
     else pushId(S.prefix, S.nextNum);
     S.onSep = sepOn();
     render();
