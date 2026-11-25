@@ -195,10 +195,13 @@
     position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; gap: 8px;
     padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
   }
-  .sethead { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; }
+  /* 設定は画面全体でスクロール（上の項目が増えて、下の一覧だけのスクロールでは高さが足りないため）。見出しと「閉じる」は上に残す */
+  #settings { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  #settings > * { flex: none; }
+  .sethead { display: flex; align-items: center; justify-content: space-between; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: 8px; position: sticky; top: 0; z-index: 3; background: var(--bg); }
   .sethead h1 { font-size: 18px; margin: 0; }
   #setClose { font-size: 15px; font-weight: bold; background: var(--accent); color: #ffffff; border: none; border-radius: 8px; padding: 10px 18px; }
-  #setBody { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+  #setBody { flex: none; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
   .carry { display: flex; gap: 10px; align-items: center; background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: bold; }
   .carry input { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--accent); }
   .carry small { display: block; font-size: 11px; font-weight: normal; color: var(--muted); margin-top: 2px; }
@@ -3387,7 +3390,7 @@ var qrcode = function() {
   function note(text) { var p = document.createElement('p'); p.className = 'setnote'; p.textContent = text; return p; }
 
   function renderSettings() {
-    var body = $('setBody'), keep = body.scrollTop;
+    var body = $('setBody'), keep = $('settings').scrollTop;
     body.innerHTML = '';
     $('setTabWords').setAttribute('aria-selected', setTab === 'words');
     $('setTabModels').setAttribute('aria-selected', setTab === 'models'); $('setTabCars').setAttribute('aria-selected', setTab === 'cars');
@@ -3441,7 +3444,7 @@ var qrcode = function() {
       body.appendChild(sec);
     }
     body.appendChild(moveBox());
-    body.scrollTop = keep;
+    $('settings').scrollTop = keep;
   }
   function changed() { saveWords(); renderSettings(); rebuild(); }
 
@@ -3516,7 +3519,7 @@ var qrcode = function() {
     $('carryWhChk').checked = W.carryWh === true;
     $('supChk').checked = supportOn();
     drawMode(); drawUI();
-    $('settings').hidden = false; renderSettings();
+    $('settings').hidden = false; $('settings').scrollTop = 0; renderSettings();
   });
   $('carryChk').addEventListener('change', function () { W.carry = this.checked; saveWords(); rebuild(); });
   $('carryWhChk').addEventListener('change', function () { W.carryWh = this.checked; saveWords(); rebuild(); });
