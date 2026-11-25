@@ -3194,7 +3194,7 @@ var qrcode = function() {
       var grid = makeGrid(g.words, '', addToken);
       // 足した言葉は、そのまま今の状態にも入れる
       var sec = withAdd(section(g.name, grid), grid, 'quickWord' + gi, '「' + g.name + '」に言葉を追加',
-        function (v) { if (g.words.indexOf(v) < 0) g.words.push(v); insertTokens([v]); });
+        function (v) { if (g.words.indexOf(v) < 0) g.words.push(v); W.use = W.use || {}; W.use[v] = Math.max(W.use[v] || 0, 2); insertTokens([v]); });      // 足した言葉は、すぐ「よく使う言葉」の条件（2回以上使用）を満たす＝かんたん表示でも次から出る
       sec.classList.add('grp'); back.appendChild(sec);
       var jb = document.createElement('button'); jb.textContent = g.name;
       jb.addEventListener('click', function () { jumpTo(sec); });
@@ -3249,7 +3249,7 @@ var qrcode = function() {
     W.groups.forEach(function (g) { g.words.forEach(function (w) { all[w] = 1; }); });
     var use = W.use || {};
     var ws = Object.keys(use).filter(function (w) { return all[w] && use[w] >= 2; })
-      .sort(function (a, b) { return use[b] - use[a]; }).slice(0, 8);
+      .sort(function (a, b) { return use[b] - use[a]; }).slice(0, 12);
     if (ls.length) {
       q.appendChild(section('よく使う行（押すと1行まるごと入ります）', makeGrid(ls, 'c2', function (l) {
         keepForUndo('「' + l + '」を入れました');
