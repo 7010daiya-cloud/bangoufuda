@@ -446,7 +446,7 @@
 
 <div id="settings" hidden>
   <div class="sethead">
-    <h1>設定 <small style="font-size:11px;font-weight:normal;color:var(--muted)">12/7 版</small></h1>
+    <h1>設定 <small style="font-size:11px;font-weight:normal;color:var(--muted)">12/18 版</small></h1>
     <button id="setClose">閉じる</button>
   </div>
   <div class="mode" id="uiBox">
@@ -2934,14 +2934,16 @@ var qrcode = function() {
     }
     return m.vc;
   }
+  function todayStr() { var d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate(); }
+  var carAllOpen = false, sameAllOpen = false, carQ = '';      // 12/18 「すべての車」の一覧
   function newCarId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }      // 1台ごとの目印（直しても同じ車として上書きする）
   function saveCar(m) {      // 直した社名・車名・末尾の型式は、その型式のルールとして覚える。最近の車にも入れる
     var v = m.vc; if (!v || !m.model) return;
     W.rules = W.rules || {}; W.rules[m.model] = { mk: v.mk, car: v.car, tail: v.tail };
     if (!v.id) v.id = newCarId();
     var a = (W.cars || []).filter(function (c) { return c.id ? c.id !== v.id : !(c.model === v.model && c.year === v.year); });
-    if (v.year || v.km || v.color) a.unshift(JSON.parse(JSON.stringify(v)));      // 年式・走行・色が空の車は覚えない
-    W.cars = a.slice(0, 8);
+    if (v.year || v.km || v.color) { var cp = JSON.parse(JSON.stringify(v)); cp.at = todayStr(); a.unshift(cp); }      // 年式・走行・色が空の車は覚えない
+    W.cars = a.slice(0, 300);      // 12/18 300台まで残す（前は8台で古い車が消えていた）
     saveWords();
   }
   function carText(v, model) { return v ? [[v.mk, v.car].filter(Boolean).join(' '), model, v.year, v.color].filter(Boolean).join('　') : ''; }
@@ -3678,12 +3680,14 @@ var qrcode = function() {
       if (same.length) {
         box.appendChild(lab('同じ型式の最近の車', '同じ車なら押す'));
         var sl = document.createElement('div'); sl.className = 'cars';
-        same.slice(0, 3).forEach(function (c) {
+        same.slice(0, sameAllOpen ? same.length : 3).forEach(function (c) {
           var b = document.createElement('button');
-          b.textContent = [c.year ? yearLabel(c.year) : '年式なし', c.km ? Number(String(c.km).replace(/\D/g, '') || 0).toLocaleString() + 'km' : '', c.color].filter(Boolean).join('　');
+          b.textContent = [c.year ? yearLabel(c.year) : '年式なし', c.km ? Number(String(c.km).replace(/\D/g, '') || 0).toLocaleString() + 'km' : '', c.color, c.at ? '（' + c.at + '）' : ''].filter(Boolean).join('　');
           b.addEventListener('click', function () { buzz(); v.year = c.year || ''; v.km = c.km || ''; v.color = c.color || ''; v.id = c.id || newCarId(); commit(); });
           sl.appendChild(b);
         });
+        if (same.length > 3) { var mo = document.createElement('button'); mo.className = 'none'; mo.textContent = sameAllOpen ? '▲ 閉じる' : '▼ 同じ型式の車をすべて見る（' + same.length + '台）';
+          mo.addEventListener('click', function () { sameAllOpen = !sameAllOpen; buildCar(); }); sl.appendChild(mo); }
         box.appendChild(sl);
       }
       if (v.year || v.km || v.color) box.appendChild(btn('別の車（年式・走行・色を空にする）', 'soft wide', function () { v.year = ''; v.km = ''; v.color = ''; v.id = newCarId(); padOpen = ''; commit(); }));
@@ -3706,11 +3710,21 @@ var qrcode = function() {
     var cars = (W.cars || []).filter(function (c) { return !(m.model && c.model === m.model); });      // 同じ型式は上の「同じ型式の最近の車」に出す
     box.appendChild(lab('別の車に切り替える'));
     var list = document.createElement('div'); list.className = 'cars';
-    cars.slice(0, 5).forEach(function (c) {
-      var b = document.createElement('button'); b.textContent = carText(c, c.model) + (c.km ? '　' + Number(String(c.km).replace(/\D/g, '') || 0).toLocaleString() + 'km' : '');
-      b.addEventListener('click', function () { buzz(); m.model = c.model; m.vc = JSON.parse(JSON.stringify(c)); remember('model', c.model); render(); buildCar(); });
+    if (carAllOpen) {
+      var qi = document.createElement('input'); qi.type = 'text'; qi.value = carQ; qi.placeholder = '型式・車名・年式・色で探す'; qi.setAttribute('autocomplete', 'off');
+      qi.addEventListener('input', function () { carQ = qi.value; buildCar(); var n = $('words').querySelector('input[data-carq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+      qi.setAttribute('data-carq', '1'); var qf = document.createElement('div'); qf.className = 'cfield'; qf.appendChild(qi); box.appendChild(qf);
+      var qw = carQ.normalize('NFKC').toUpperCase().split(/[\s　]+/).filter(Boolean);
+      cars = cars.filter(function (c) { var t = (carText(c, c.model) + ' ' + (c.km || '') + ' ' + (c.at || '')).normalize('NFKC').toUpperCase(); return qw.every(function (w) { return t.indexOf(w) >= 0; }); });
+    }
+    var allN = (W.cars || []).filter(function (c) { return !(m.model && c.model === m.model); }).length;
+    cars.slice(0, carAllOpen ? cars.length : 5).forEach(function (c) {
+      var b = document.createElement('button'); b.textContent = carText(c, c.model) + (c.km ? '　' + Number(String(c.km).replace(/\D/g, '') || 0).toLocaleString() + 'km' : '') + (c.at ? '　（' + c.at + '）' : '');
+      b.addEventListener('click', function () { buzz(); carAllOpen = false; carQ = ''; sameAllOpen = false; m.model = c.model; m.vc = JSON.parse(JSON.stringify(c)); remember('model', c.model); render(); buildCar(); });
       list.appendChild(b);
     });
+    if (allN > 5) { var ao = document.createElement('button'); ao.className = 'none'; ao.textContent = carAllOpen ? '▲ 閉じる' : '▼ すべての車から探す（' + allN + '台）';
+      ao.addEventListener('click', function () { carAllOpen = !carAllOpen; carQ = ''; buildCar(); }); list.appendChild(ao); }
     var none = document.createElement('button'); none.className = 'none'; none.textContent = '車なし（部品だけ）';
     none.addEventListener('click', function () { buzz(); m.model = ''; m.vc = null; render(); buildCar(); });
     list.appendChild(none); box.appendChild(list);
